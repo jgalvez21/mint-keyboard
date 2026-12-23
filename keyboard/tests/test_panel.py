@@ -10,13 +10,16 @@ from mint_keyboard import panel  # noqa: E402
 
 LISTING = """/panels                                [1]
 /panels/panel-1/icon-size              0
-/panels/panel-1/plugin-ids             [16,3,13]
+/panels/panel-1/plugin-ids             [16,3,8,13]
 /panels/panel-1/size                   29
 /panels/panel-2/size                   48
 /plugins/plugin-13                     clock
 /plugins/plugin-13/digital-time-font   Sans Bold 14
 /plugins/plugin-16                     pager
 /plugins/plugin-3                      docklike
+/plugins/plugin-8                      systray
+/plugins/plugin-8/icon-size            22
+/plugins/plugin-8/square-icons         true
 """
 VERTICAL = {"name": "eDP-1", "area": (1280, 1920, 0, 0)}
 HORIZONTAL = {"name": "eDP-1", "area": (1920, 1280, 0, 0)}
@@ -30,8 +33,14 @@ class Changes(unittest.TestCase):
         self.assertEqual(self.changes(), {
             "/panels/panel-1/size": ("uint", "29", 25),
             "/panels/panel-1/icon-size": ("uint", "0", 20),
-            "/plugins/plugin-13/digital-time-font": ("string", "Sans Bold 14", "Sans Bold 12"),
-            "/plugins/plugin-16/rows": ("uint", None, 2)})
+            "/plugins/plugin-13/digital-time-font": ("string", "Sans Bold 14", "Sans Bold 11"),
+            "/plugins/plugin-16/rows": ("uint", None, 2),
+            "/plugins/plugin-8/square-icons": ("bool", "true", "false"),
+            "/plugins/plugin-8/icon-size": ("int", "22", 16)})
+
+    def test_tray_that_is_small_already(self):
+        listing = LISTING.replace("            22", "            0").replace("true", "false")
+        self.assertFalse([prop for prop in self.changes(listing) if "plugin-8" in prop])
 
     def test_side_panels_and_other_screens_are_left_alone(self):
         self.assertEqual(self.changes(LISTING + "/panels/panel-1/mode  1\n"), {})
@@ -75,7 +84,8 @@ class Turning(unittest.TestCase):
         self.assertEqual(self.sets(), {
             "/panels/panel-1/size": "29", "/panels/panel-1/icon-size": "0",
             "/plugins/plugin-13/digital-time-font": "Sans Bold 14",
-            "/plugins/plugin-16/rows": "-r"})
+            "/plugins/plugin-16/rows": "-r",
+            "/plugins/plugin-8/square-icons": "true", "/plugins/plugin-8/icon-size": "22"})
         self.assertFalse(os.path.exists(panel.BACKUP))
 
     def test_backup_stays_until_it_is_put_back(self):
@@ -95,6 +105,14 @@ class Turning(unittest.TestCase):
         self.assertEqual(self.dock_after("[user]\nforceIconSize=true\niconSize=24\n"),
                          "[user]\nforceIconSize=false\niconSize=24\n")
         self.assertIn(("xfce4-panel", "--restart"), self.calls)
+
+    def test_panel_is_started_only_when_it_did_not_come_back(self):
+        with mock.patch.object(panel.subprocess, "Popen") as start:
+            panel.Panel.start_if_gone()
+            start.assert_not_called()
+            self.works = False
+            panel.Panel.start_if_gone()
+            start.assert_called_once()
 
     def test_another_forced_docklike_size_is_kept(self):
         text = "[user]\nforceIconSize=true\niconSize=32\n"

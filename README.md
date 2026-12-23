@@ -16,7 +16,7 @@ It is one program with one tray icon.
 Download the `.deb` file from [Releases](../../releases/latest), then run this in the folder it is in:
 
 ```bash
-sudo apt install ./mint-keyboard_1.0.0_all.deb
+sudo apt install ./mint-keyboard_1.0.1_all.deb
 ```
 
 Log out and back in. The keyboard then starts by itself at every login. Programs that were already open before the
@@ -66,6 +66,8 @@ sudo apt remove mint-keyboard
 ```
 
 ## Develop
+
+The spelling tests need the `hunspell-en-us` package.
 
 ```bash
 cd keyboard

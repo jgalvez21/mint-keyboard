@@ -616,7 +616,7 @@ class App(Gtk.Application):
         self.realign = 0
         self.rotation.align()
         # The panel may just have changed its height, or be starting again, which can take seconds.
-        for wait in (500, 2000, 5000):
+        for wait in (500, 2000, 5000, 8000):
             GLib.timeout_add(wait, self._panel_settled)
         return False
 

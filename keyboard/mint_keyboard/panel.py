@@ -6,13 +6,14 @@ output["name"] and output["area"] = (width, height, x, y).
 A panel that fills a horizontal screen is too long for a vertical one, and Xfce
 then cuts off its right end.  In vertical mode the panel is made a little
 smaller, together with the parts that do not follow its size by themselves: the
-clock's font, the workspace switcher and the icons of open windows.  The
-panel's own settings stay on disk meanwhile, so they come back even after a
+clock's font, the workspace switcher, the tray and the icons of open windows.
+The panel's own settings stay on disk meanwhile, so they come back even after a
 crash or a logout in vertical mode.
 """
 import json
 import os
 import re
+import subprocess
 
 from gi.repository import GLib
 
@@ -28,6 +29,7 @@ OLD_BACKUP = os.path.join(CONFIG, "mint-rotate", "panel.json")
 
 # Size in vertical mode.  Less than this cuts into the icons of open windows.
 SCALE = 0.86
+PART_SCALE = 0.77       # for the clock's font and the tray's icons, which can go lower
 DEFAULT_SIZE = 48       # what Xfce uses when no size was ever chosen
 SMALLEST_SIZE = 16
 
@@ -65,9 +67,9 @@ def docklike_icon_size(size):
 
 
 def smaller_font(font):
-    """'Sans Bold 14' -> 'Sans Bold 12'; None if the font names no size."""
+    """'Sans Bold 14' -> 'Sans Bold 11'; None if the font names no size."""
     match = re.fullmatch(r"(.*\s)(\d+(?:\.\d+)?)", font)
-    return f"{match[1]}{max(6, round(float(match[2]) * SCALE))}" if match else None
+    return f"{match[1]}{max(6, round(float(match[2]) * PART_SCALE))}" if match else None
 
 
 def bars(props, output_name):
@@ -107,6 +109,13 @@ def vertical_changes(props, output_name):
             elif kind == "pager" and props.get(f"{plugin}/rows", "1") == "1":
                 # Two workspaces above each other take half the width.
                 change(f"{plugin}/rows", "uint", 2)
+            elif kind == "systray":
+                # Square icons get a full panel height of width each.
+                if props.get(f"{plugin}/square-icons") == "true":
+                    change(f"{plugin}/square-icons", "bool", "false")
+                icon = int(props.get(f"{plugin}/icon-size", 0))     # 0 follows the panel
+                if icon > 16:
+                    change(f"{plugin}/icon-size", "int", max(16, int(icon * PART_SCALE)))
     return changes
 
 
@@ -166,6 +175,18 @@ class Panel:
                     log(error)
         if changed:
             run("xfce4-panel", "--restart")
+            GLib.timeout_add_seconds(4, self.start_if_gone)
+
+    @staticmethod
+    def start_if_gone():
+        """A restarting panel now and then finds its old self still there, and gives up."""
+        if run("pgrep", "-x", "xfce4-panel") is None:
+            try:
+                subprocess.Popen(["xfce4-panel"], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError as error:
+                log(error)
+        return False
 
     def restore_old_sizes(self):
         saved = self.read(OLD_BACKUP)
