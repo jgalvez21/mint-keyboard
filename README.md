@@ -3,7 +3,7 @@
 An on-screen keyboard in English and Spanish, with screen rotation, for using a Linux Mint Xfce laptop as a tablet.
 It is one program with one tray icon.
 
-- Opens when you tap a text box and closes when you leave it.
+- Opens when you tap a text box and closes when you leave it. In the start menu it waits until you tap the search box.
 - Sits just above the taskbar. Maximized windows shrink to make room.
 - Follows your desktop theme's colors and font, and adapts when the screen turns.
 - Suggests words and corrects mistakes. Tap **↶** to undo a correction, and the keyboard remembers that word.
@@ -16,7 +16,7 @@ It is one program with one tray icon.
 Download the `.deb` file from [Releases](../../releases/latest), then run this in the folder it is in:
 
 ```bash
-sudo apt install ./mint-keyboard_1.0.1_all.deb
+sudo apt install ./mint-keyboard_1.0.2_all.deb
 ```
 
 Log out and back in. The keyboard then starts by itself at every login. Programs that were already open before the

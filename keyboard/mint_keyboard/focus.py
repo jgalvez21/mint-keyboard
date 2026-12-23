@@ -26,6 +26,17 @@ def enable_accessibility():
         return False
 
 
+def in_menu(acc):
+    """Is this the search box of the start menu, which selects itself whenever the menu opens?"""
+    try:
+        with open("/proc/%d/cmdline" % acc.get_process_id(), "rb") as f:
+            command = f.read()
+    except (GLib.Error, OSError):
+        return False
+    # The panel runs its menus itself or in a helper stored in .../xfce4/panel/.
+    return any(name in command for name in (b"xfce4-panel", b"/xfce4/panel/", b"xfce4-appfinder"))
+
+
 def classify(acc):
     """"text", "password", "terminal", or None when it is not a text box."""
     try:

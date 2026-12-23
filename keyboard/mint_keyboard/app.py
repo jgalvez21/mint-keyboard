@@ -16,7 +16,7 @@ gi.require_version("GdkX11", "3.0")
 from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402,F401
 
 from . import theme  # noqa: E402
-from .focus import FocusWatcher, enable_accessibility  # noqa: E402
+from .focus import FocusWatcher, enable_accessibility, in_menu  # noqa: E402
 from .layouts import ALTS, DIGITS, ICONS, LABELS, REPEATS, SHORTCUTS, STATUS, pages  # noqa: E402
 from .rawinput import RawInput  # noqa: E402
 from .rotation import Rotation  # noqa: E402
@@ -551,6 +551,7 @@ class App(Gtk.Application):
         self.typer = Typer(self.keys, self.words, self.conf["lang"])
         self._apply()
         self.visible = self.manual = False
+        self.opened_for = None
         self.rotation = self.tray = None
         self.realign = 0
         self.last_input, self.hide_timer, self.layout_timer = "touch", 0, 0
@@ -702,6 +703,7 @@ class App(Gtk.Application):
 
     def open(self, manual=False):
         self._cancel_hide()
+        self.opened_for = self.focus.current
         self.manual = manual or (self.manual and self.visible)
         if self.visible:
             return
@@ -740,17 +742,17 @@ class App(Gtk.Application):
         self.minimize()
         return False
 
-    def on_focus(self, kind, _acc):
+    def on_focus(self, kind, acc):
         self.typer.reset()
-        if kind:
-            self.typer.kind = kind
+        self.typer.kind = kind or "text"
+        # A menu selects its search box by itself: there, wait until the box is tapped.
+        if kind and not (in_menu(acc) and not self._box_under_finger()
+                         and not (self.visible and acc == self.opened_for)):
             self._cancel_hide()
             if self.conf["auto_show"] and self.last_input != "key":
                 self.open()
-        else:
-            self.typer.kind = "text"
-            if self.visible and not self.manual and not self.hide_timer:
-                self.hide_timer = GLib.timeout_add(350, self._hide_now)
+        elif self.visible and not self.manual and not self.hide_timer:
+            self.hide_timer = GLib.timeout_add(350, self._hide_now)
         if self.visible:
             self.board.refresh_labels()
 
@@ -777,13 +779,15 @@ class App(Gtk.Application):
 
     def _tapped_same_box(self):
         """Tapping the text box that is already selected brings the keyboard back."""
+        if not self.visible and self._box_under_finger():
+            self.open()
+        return False
+
+    def _box_under_finger(self):
         x, y = self.keys.pointer()
         s = self.board.get_scale_factor()
         # On a scaled (HiDPI) desktop some programs report pixels and others scaled units.
-        if not self.visible and self.focus.current is not None and (
-                self.focus.current_has(x, y) or s > 1 and self.focus.current_has(x // s, y // s)):
-            self.open()
-        return False
+        return self.focus.current_has(x, y) or s > 1 and self.focus.current_has(x // s, y // s)
 
     # ---- keys -------------------------------------------------------------
     def type_char(self, c):
