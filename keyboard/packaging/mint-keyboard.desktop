@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mint Keyboard
+Name[es]=Teclado Mint
+Comment=On-screen keyboard and screen rotation
+Comment[es]=Teclado en pantalla y rotación de pantalla
+Exec=mint-keyboard
+Icon=mint-keyboard
+Categories=Utility;Accessibility;
+Keywords=keyboard;touch;tablet;rotate;teclado;girar;
+StartupNotify=false

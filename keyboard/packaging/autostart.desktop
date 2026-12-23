@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mint Keyboard
+Name[es]=Teclado Mint
+Comment=Waits in the background until a text box is tapped
+Exec=mint-keyboard --background
+Icon=mint-keyboard
+OnlyShowIn=XFCE;
+StartupNotify=false

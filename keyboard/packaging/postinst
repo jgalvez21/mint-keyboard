@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    # Older copies would answer instead of the new one, or fight over the screen.
+    pkill -f '^/usr/bin/python3 -m mint_keyboard( |$)' || true
+    pkill -f '^/usr/bin/python3 [^ ]*/mint-rotate( |$)' || true
+    # The separate rotation tool is replaced by this package, but its start-at-login file stays behind.
+    rm -f /etc/xdg/autostart/mint-rotate.desktop
+    # A newly installed sensor service is otherwise not started until a reboot.
+    if [ -d /run/systemd/system ]; then
+        systemctl restart iio-sensor-proxy.service || true
+    fi
+fi
+exit 0
