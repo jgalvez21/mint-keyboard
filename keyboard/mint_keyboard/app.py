@@ -16,6 +16,7 @@ gi.require_version("GdkX11", "3.0")
 from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402,F401
 
 from . import theme  # noqa: E402
+from . import keyboards  # noqa: E402
 from .focus import FocusWatcher, enable_accessibility, in_menu  # noqa: E402
 from .layouts import ALTS, DIGITS, ICONS, LABELS, REPEATS, SHORTCUTS, STATUS, pages  # noqa: E402
 from .rawinput import RawInput  # noqa: E402
@@ -464,7 +465,15 @@ class Picker(Gtk.Window):
         self.keyboard.connect("clicked", self._keyboard)
         self.copy = Gtk.Button(relief=Gtk.ReliefStyle.NONE, halign=Gtk.Align.CENTER)
         self.copy.connect("clicked", self._copy)
-        for child in (row, self.status, self.keyboard, self.copy):
+        # The switch for opening by itself, and why it may be waiting.
+        self.auto = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.auto.connect("notify::active", self._auto)
+        self.auto_label = Gtk.Label(xalign=0, hexpand=True)
+        auto = Gtk.Box(spacing=12)
+        auto.add(self.auto_label)
+        auto.add(self.auto)
+        self.waiting = Gtk.Label(wrap=True, max_width_chars=44, xalign=0, no_show_all=True)
+        for child in (row, self.status, auto, self.waiting, self.keyboard, self.copy):
             box.add(child)
         self.add(box)
         box.show_all()
@@ -478,6 +487,11 @@ class Picker(Gtk.Window):
             (ctx.add_class if mode == app.rotation.mode else ctx.remove_class)("mk-chosen-mode")
             self.labels[mode].set_text(text[mode])
         self.status.set_text(STATUS[app.conf["lang"]][app.rotation.status()])
+        self.auto_label.set_text(text["auto_open"])
+        self.auto.set_active(app.conf["auto_show"])
+        name = app.conf["auto_show"] and app.conf["hide_on_keys"] and keyboards.attached()
+        self.waiting.set_text(text["waiting"] % name if name else "")
+        self.waiting.set_visible(bool(name))
         self.keyboard.set_label(text["hide" if app.visible else "show"])
         self.copy.set_label(text["details"])
 
@@ -496,6 +510,10 @@ class Picker(Gtk.Window):
             self.show()
             self.present_with_time(Gdk.CURRENT_TIME)
 
+    def _auto(self, switch, _param):
+        if switch.get_active() != self.app.conf["auto_show"]:
+            self.app.set_auto_open(switch.get_active())
+
     def _keyboard(self, _b):
         self.hide()
         if self.app.visible:
@@ -505,7 +523,8 @@ class Picker(Gtk.Window):
 
     def _copy(self, _b):
         clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-        clip.set_text(self.app.rotation.details(), -1)
+        found = ", ".join("%s (bus %02x%s)" % (name, bus, ", counts" if real else "") for name, bus, real in keyboards.read())
+        clip.set_text(self.app.rotation.details() + "\nKeyboards: " + (found or "none"), -1)
         clip.store()
         self.copy.set_label(LABELS[self.app.conf["lang"]]["copied"])
         GLib.timeout_add_seconds(2, lambda: self.refresh() or False)
@@ -742,6 +761,17 @@ class App(Gtk.Application):
         self.minimize()
         return False
 
+    def set_auto_open(self, on):
+        self.conf["auto_show"] = on
+        self.save()
+        self.picker.refresh()
+        if self.visible and self.board.page == "settings":
+            self.board.show_page("settings")
+
+    def may_open(self):
+        """May the keyboard open by itself now?"""
+        return self.conf["auto_show"] and not (self.conf["hide_on_keys"] and keyboards.attached())
+
     def on_focus(self, kind, acc):
         self.typer.reset()
         self.typer.kind = kind or "text"
@@ -749,7 +779,7 @@ class App(Gtk.Application):
         if kind and not (in_menu(acc) and not self._box_under_finger()
                          and not (self.visible and acc == self.opened_for)):
             self._cancel_hide()
-            if self.conf["auto_show"] and self.last_input != "key":
+            if self.may_open() and self.last_input != "key":
                 self.open()
         elif self.visible and not self.manual and not self.hide_timer:
             self.hide_timer = GLib.timeout_add(350, self._hide_now)
@@ -774,7 +804,7 @@ class App(Gtk.Application):
         self.typer.reset()
         if self.visible:
             self.board.refresh_chips()
-        elif self.conf["auto_show"]:
+        elif self.may_open():
             GLib.timeout_add(180, self._tapped_same_box)
 
     def _tapped_same_box(self):
@@ -860,6 +890,7 @@ class App(Gtk.Application):
             self.conf[name[5:]] = not self.conf[name[5:]]
             self._apply()
             self.save()
+            self.picker.refresh()
             b.show_page("settings")
         elif name.startswith("@rot:"):
             self.rotation.choose(name[5:])

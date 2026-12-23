@@ -4,6 +4,8 @@ An on-screen keyboard in English and Spanish, with screen rotation, for using a 
 It is one program with one tray icon.
 
 - Opens when you tap a text box and closes when you leave it. In the start menu it waits until you tap the search box.
+- Stays closed while a physical keyboard is connected by USB or Bluetooth, and opens by itself again when you detach it.
+  You can always open it by hand.
 - Sits just above the taskbar. Maximized windows shrink to make room.
 - Follows your desktop theme's colors and font, and adapts when the screen turns.
 - Suggests words and corrects mistakes. Tap **↶** to undo a correction, and the keyboard remembers that word.
@@ -16,7 +18,7 @@ It is one program with one tray icon.
 Download the `.deb` file from [Releases](../../releases/latest), then run this in the folder it is in:
 
 ```bash
-sudo apt install ./mint-keyboard_1.0.2_all.deb
+sudo apt install ./mint-keyboard_1.0.3_all.deb
 ```
 
 Log out and back in. The keyboard then starts by itself at every login. Programs that were already open before the
@@ -34,6 +36,7 @@ This replaces the separate `mint-rotate` package: installing it removes that one
 | Lock capitals | Tap shift twice |
 | Copy, paste, arrows, Ctrl | Tap the cursor icon at the top left |
 | Turn or lock the screen | Tap the tray icon, or the sliders icon, then **Auto**, **Horizontal** or **Vertical** |
+| Stop it from opening by itself | Tap the tray icon, then turn off **Open the keyboard by itself** |
 | Turn it the other way up | Tap **Horizontal** or **Vertical** again |
 | Change settings or size | Tap the sliders icon |
 | Minimize | Tap the arrow at the top right |
@@ -49,6 +52,8 @@ This replaces the separate `mint-rotate` package: installing it removes that one
 - In vertical mode the panel gets a little smaller so that more fits, and horizontal mode gives it its own sizes back. A
   panel with many open programs can still be too long. If the Docklike plugin forces the same icon size it would pick by
   itself, that setting is turned off once, and the panel restarts for a moment.
+- Some USB receivers for wireless mice look like a keyboard. If the keyboard never opens by itself, turn off **Stay closed
+  with a real keyboard** in its settings.
 - **Auto** needs a motion sensor that Linux supports. Without one, Horizontal and Vertical still work.
 
 ## Privacy
