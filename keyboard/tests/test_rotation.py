@@ -81,8 +81,8 @@ class PanelSizes(unittest.TestCase):
             with open(path, "w") as file:
                 file.write('{"/panels/panel-1/size": 29, "/panels/panel-1/icon-size": null}')
             with mock.patch.object(panel, "OLD_BACKUP", path), mock.patch.object(panel, "run", return_value="") as run:
-                panel.Panel().fit({"name": "eDP-1", "area": (1280, 1920, 0, 0)})
-                panel.Panel().fit({"name": "eDP-1", "area": (1280, 1920, 0, 0)})
+                panel.Panel().fit({"name": "eDP-1", "area": (1920, 1280, 0, 0)})
+                panel.Panel().fit({"name": "eDP-1", "area": (1920, 1280, 0, 0)})
             self.assertEqual([c.args[-1] for c in run.call_args_list], ["29", "-r"])
             self.assertFalse(os.path.exists(path))
 

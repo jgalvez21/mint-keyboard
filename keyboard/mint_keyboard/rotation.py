@@ -13,8 +13,7 @@ from gi.repository import Gio, GLib
 from .panel import Panel
 from .system import log, run, write_json
 
-# The folder of the separate rotation tool this grew from: panel.json holds the panel's own
-# sizes while the screen is vertical, so an upgrade in vertical mode can still restore them.
+# The folder of the separate rotation tool this grew from, so its setting is kept.
 CONFIG = os.path.join(GLib.get_user_config_dir(), "mint-rotate", "settings.json")
 
 SENSOR_NAME = "net.hadess.SensorProxy"
@@ -304,6 +303,13 @@ class Rotation:
         """The screen or its devices changed: touch and the panel must follow."""
         self.screen.align_touch()
         self.screen.fit_panel()
+
+    def release(self):
+        """Nothing will turn the screen after this: leave it horizontal, with the panel's own sizes."""
+        _, output = self.screen.read()
+        if output and output["area"][1] > output["area"][0]:
+            self.screen.rotate("normal")
+        self.screen.panel.restore()
 
     def status(self):
         """Which sentence describes the state; see STATUS in layouts."""

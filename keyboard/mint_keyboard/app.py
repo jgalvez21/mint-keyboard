@@ -582,6 +582,7 @@ class App(Gtk.Application):
         self.raw = RawInput(self.on_input)
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, self.stop)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.removed)
         self.hold()
 
     def _make_tray(self):
@@ -614,8 +615,9 @@ class App(Gtk.Application):
     def _align_now(self):
         self.realign = 0
         self.rotation.align()
-        # The panel may just have changed its height; it needs a moment to redraw.
-        GLib.timeout_add(500, self._panel_settled)
+        # The panel may just have changed its height, or be starting again, which can take seconds.
+        for wait in (500, 2000, 5000):
+            GLib.timeout_add(wait, self._panel_settled)
         return False
 
     def _panel_settled(self):
@@ -625,6 +627,11 @@ class App(Gtk.Application):
         if self.picker.get_visible():
             self.picker.center()
         return False
+
+    def removed(self):
+        """The package is being removed (see packaging/prerm): leave the desktop as it was."""
+        self.rotation.release()
+        return self.stop()
 
     def stop(self):
         self.keys.close()

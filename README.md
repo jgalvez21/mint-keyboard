@@ -46,6 +46,9 @@ This replaces the separate `mint-rotate` package: installing it removes that one
 - It can only open by itself in programs that report their text boxes to the accessibility service. For the others, tap
   the round button. GridCraft's cells and Chromium-based programs are examples that may not report them.
 
+- In vertical mode the panel gets a little smaller so that more fits, and horizontal mode gives it its own sizes back. A
+  panel with many open programs can still be too long. If the Docklike plugin forces the same icon size it would pick by
+  itself, that setting is turned off once, and the panel restarts for a moment.
 - **Auto** needs a motion sensor that Linux supports. Without one, Horizontal and Vertical still work.
 
 ## Privacy
@@ -55,7 +58,8 @@ erase them from the keyboard's settings.
 
 ## Remove
 
-Choose **Horizontal** first, because the screen stays the way it is when the program is removed.
+If the program is running, removing it turns the screen back to horizontal and gives the panel its own sizes back. If you
+closed it while the screen was vertical, open it again and choose **Horizontal** first.
 
 ```bash
 sudo apt remove mint-keyboard

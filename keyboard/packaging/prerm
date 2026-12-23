@@ -1,6 +1,14 @@
 #!/bin/sh
 set -e
+APP='^/usr/bin/python3 -m mint_keyboard( |$)'
 if [ "$1" = remove ]; then
-    pkill -f '^/usr/bin/python3 -m mint_keyboard( |$)' || true
+    # The running program puts the screen and the panel back, then closes.
+    if pkill -USR1 -f "$APP"; then
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -f "$APP" > /dev/null || break
+            sleep 1
+        done
+        pkill -f "$APP" || true
+    fi
 fi
 exit 0
