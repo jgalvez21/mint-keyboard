@@ -33,6 +33,8 @@ DEFAULTS = {"lang": "en", "auto_show": True, "autocorrect": True, "suggestions":
             "hide_on_keys": True, "button": True, "size": 1, "button_at": [0.965, 0.80]}
 SIZES = [(.32, .235), (.38, .28), (.45, .33)]       # share of the height: horizontal, vertical
 LONG_PRESS, REPEAT_AFTER, REPEAT_EVERY = 330, 380, 45
+TAP_TIME, TAP_MOVE = .5, 12         # a touch longer (s) or further (scaled pixels) than this is a scroll, not a tap
+DRIFT = .2                          # how far, in key heights, a finger may slip off a key and still mean it
 
 
 def icon(name, size):
@@ -302,6 +304,9 @@ class Board(Gtk.Window):
                 p.choice = choice
         elif not p.done:
             key = self.find(x, y)
+            bx, by, bw, bh = p.key.box
+            if max(bx - x, 0, x - bx - bw) + max(by - y, 0, y - by - bh) < self.key_h * DRIFT:
+                return              # a fingertip rolls a little during a tap
             if key and key is not p.key and len(key.name) == 1 and len(p.key.name) == 1:
                 p.stop()
                 p.key.mark("mk-pressed", False)
@@ -574,6 +579,7 @@ class App(Gtk.Application):
         self.rotation = self.tray = None
         self.realign = 0
         self.last_input, self.hide_timer, self.layout_timer = "touch", 0, 0
+        self.touch_began, self.touch_at = 0.0, None
         self.css = Gtk.CssProvider()
         screen = Gdk.Screen.get_default()
         Gtk.StyleContext.add_provider_for_screen(screen, self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
@@ -795,6 +801,13 @@ class App(Gtk.Application):
             if self.visible and self.conf["hide_on_keys"]:
                 self.minimize()
             return
+        if kind == "touch-end":
+            self.touch_ended()
+            return
+        now = time.monotonic()
+        if kind == "touch":
+            self.touch_began, self.touch_at = now, None
+            GLib.timeout_add(25, self._touch_landed, now)
         x, y = self.keys.pointer()
         s = self.board.get_scale_factor()
         g = self.screen_area()
@@ -804,7 +817,24 @@ class App(Gtk.Application):
         self.typer.reset()
         if self.visible:
             self.board.refresh_chips()
-        elif self.may_open():
+        elif kind == "button" and now - self.touch_began > 1 and self.may_open():
+            GLib.timeout_add(180, self._tapped_same_box)
+
+    def _touch_landed(self, began):
+        """Where the finger came down; the pointer follows it a moment later."""
+        if began == self.touch_began:
+            self.touch_at = self.keys.pointer()
+        return False
+
+    def touch_ended(self):
+        """Only a tap brings the keyboard back: a finger that moved or stayed was scrolling or selecting."""
+        if self.visible or time.monotonic() - self.touch_began > TAP_TIME:
+            return
+        if self.touch_at:
+            (x0, y0), (x, y) = self.touch_at, self.keys.pointer()
+            if abs(x - x0) + abs(y - y0) > TAP_MOVE * self.board.get_scale_factor():
+                return
+        if self.may_open():
             GLib.timeout_add(180, self._tapped_same_box)
 
     def _tapped_same_box(self):

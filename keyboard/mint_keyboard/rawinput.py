@@ -5,7 +5,7 @@ from gi.repository import GLib
 
 from .xkeys import I, P, UL, X
 
-RAW_KEY, RAW_BUTTON, RAW_TOUCH = 13, 15, 22
+RAW_KEY, RAW_BUTTON, RAW_TOUCH, RAW_TOUCH_END = 13, 15, 22, 24
 
 
 class Cookie(ctypes.Structure):
@@ -28,7 +28,7 @@ class Device(ctypes.Structure):
 
 
 class RawInput:
-    """callback(kind, keycode) with kind "key", "button" or "touch"."""
+    """callback(kind, keycode) with kind "key", "button", "touch" or "touch-end"."""
 
     def __init__(self, callback):
         self.callback = callback
@@ -52,7 +52,7 @@ class RawInput:
         if xi.XIQueryVersion(self.d, ctypes.byref(major), ctypes.byref(minor)):
             return
         bits = (ctypes.c_ubyte * 4)()
-        for e in (RAW_KEY, RAW_BUTTON, RAW_TOUCH):
+        for e in (RAW_KEY, RAW_BUTTON, RAW_TOUCH, RAW_TOUCH_END):
             bits[e >> 3] |= 1 << (e & 7)
         mask = Mask(1, 4, ctypes.cast(bits, P))
         xi.XISelectEvents(self.d, X.XDefaultRootWindow(self.d), ctypes.byref(mask), 1)
@@ -78,7 +78,7 @@ class RawInput:
                 continue
             raw = ctypes.cast(c.data, ctypes.POINTER(RawEvent)).contents
             source, detail = raw.sourceid, raw.detail
-            kind = {RAW_KEY: "key", RAW_BUTTON: "button", RAW_TOUCH: "touch"}.get(c.evtype)
+            kind = {RAW_KEY: "key", RAW_BUTTON: "button", RAW_TOUCH: "touch", RAW_TOUCH_END: "touch-end"}.get(c.evtype)
             X.XFreeEventData(self.d, self.buf)
             if kind == "key" and source in self.fake:
                 continue            # typed by this keyboard, not by a person
