@@ -29,6 +29,7 @@ APP_ID = "io.github.jgalvez21.MintKeyboard"
 CONFIG = os.path.join(GLib.get_user_config_dir(), "mint-keyboard", "config.json")
 LEARNED = os.path.join(GLib.get_user_data_dir(), "mint-keyboard", "words.json")
 ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
+SLIDE_IN, SLIDE_OUT = .24, .17        # seconds the keyboard takes to rise and to drop
 DEFAULTS = {"lang": "en", "auto_show": True, "autocorrect": True, "suggestions": True, "capitals": True,
             "hide_on_keys": True, "button": True, "size": 1, "button_at": [0.965, 0.80]}
 SIZES = [(.32, .235), (.38, .28), (.45, .33)]       # share of the height: horizontal, vertical
@@ -96,6 +97,12 @@ class Board(Gtk.Window):
         self.connect("button-release-event", self._mouse)
         self.connect("motion-notify-event", self._mouse)
         self.connect("delete-event", lambda *_: self.app.minimize() or True)
+        self.painted = False
+        self.connect_after("draw", self._painted)
+
+    def _painted(self, *_):
+        self.painted = True
+        return False
 
     # ---- building -------------------------------------------------------
     def rebuild(self):
@@ -277,6 +284,8 @@ class Board(Gtk.Window):
 
     def finger_down(self, seq, x, y):
         self.cancel(seq)
+        if not self.app.visible:                # sliding away
+            return
         for other in list(self.presses):        # fast typing: finish the earlier key first
             if not self.presses[other].popup:
                 self.commit(self.presses[other])
@@ -579,6 +588,7 @@ class App(Gtk.Application):
         self.rotation = self.tray = None
         self.realign = 0
         self.last_input, self.hide_timer, self.layout_timer = "touch", 0, 0
+        self.slide_timer, self.shown = 0, 0.0       # shown: 0 below the screen, 1 in place
         self.touch_began, self.touch_at = 0.0, None
         self.css = Gtk.CssProvider()
         screen = Gdk.Screen.get_default()
@@ -720,11 +730,59 @@ class App(Gtk.Application):
         root_h = Gdk.Screen.get_default().get_height() * s
         x0, x1 = g.x * s, (g.x + g.width) * s
         self.board_y = g.y + g.height - self.panel_px() - self.board.h
-        self.board.move(g.x, self.board_y)
+        self._move_board()
         room = (self.board.get_window().get_xid(), root_h - self.board_y * s, x0, x1)
         if room != self.reserved:
             self.reserved = room
             self.keys.reserve_bottom(*room)
+
+    def _move_board(self):
+        g = self.screen_area()
+        self.board.move(g.x, self.board_y + round((1 - self.shown) * (g.y + g.height - self.board_y)))
+
+    def _can_slide(self):
+        """Not when the desktop's animations are off, or when it would cross a screen placed below."""
+        g, d = self.screen_area(), Gdk.Display.get_default()
+        others = [d.get_monitor(i).get_geometry() for i in range(d.get_n_monitors())]
+        return Gtk.Settings.get_default().props.gtk_enable_animations and not any(
+            o.y >= g.y + g.height and o.x < g.x + g.width and o.x + o.width > g.x for o in others)
+
+    def _slide(self, end):
+        """Rise into place (end 1) or drop below the screen (end 0), from wherever it is now."""
+        if self.slide_timer:
+            GLib.source_remove(self.slide_timer)
+            self.slide_timer = 0
+        start, asked, began = self.shown, time.monotonic(), None
+        length = (SLIDE_IN if end else SLIDE_OUT) * abs(end - start)
+
+        def step():
+            nonlocal began
+            now = time.monotonic()
+            if began is None:
+                if end and not self.board.painted and now - asked < .25:
+                    return True                 # rise only once there is something to see
+                began = now
+            t = min(1, (now - began) / length) if length else 1
+            self.shown = start + (end - start) * (1 - (1 - t) ** 3 if end else t * t)
+            if t < 1:
+                self._move_board()
+                return True
+            self.slide_timer = 0
+            self._slid(end)
+            return False
+
+        if self._can_slide():
+            self.slide_timer = GLib.timeout_add(8, step)
+        else:
+            self._slid(end)
+
+    def _slid(self, end):
+        self.shown = float(end)
+        if end:
+            self._move_board()
+        else:
+            self.board.hide()
+            self._show_bubble()
 
     def open(self, manual=False):
         self._cancel_hide()
@@ -739,18 +797,25 @@ class App(Gtk.Application):
         self.board.shift, self.board.mods = 0, set()
         self.board.show_page("abc")
         self.board.realize()
+        if not self.board.get_mapped():
+            self.board.painted, self.shown = False, 0.0 if self._can_slide() else 1.0
         self._place()
         self.board.show_all()
         self._place()
         self.board.get_window().raise_()
+        self._slide(1)
 
     def minimize(self):
         self._cancel_hide()
         if self.visible:
             self.visible = self.manual = False
             self.board.cancel_all()
-            self.board.hide()
-        self._show_bubble()
+            if self.reserved:                   # windows take their room back at once
+                self.keys.reserve_bottom(self.reserved[0], 0, 0, 0)
+                self.reserved = None
+            self._slide(0)
+        elif not self.slide_timer:
+            self._show_bubble()
 
     def _show_bubble(self):
         if self.conf["button"] and not self.visible:
